@@ -1,4 +1,9 @@
 "use client";
+import { resumeLabel } from "../../constants/text/common";
+import { text as copy } from "../../constants/text/rejected-panel";
+import { Button } from "../../components/ui/actions";
+
+import { setRejected } from "../../api/reviews";
 
 import {useMemo, useState} from "react";
 import Invitation from "./invitation";
@@ -6,11 +11,11 @@ import type {Review} from "./review-panel";
 import type {Job} from "./workspace";
 
 const emailStatus: Record<string, string> = {
-  sending: "Sending",
-  captured: "Captured locally",
-  accepted: "Accepted by mail server",
-  failed: "Failed · retry available",
-  uncertain: "Unconfirmed",
+  sending: copy.sending,
+  captured: copy.capturedLocally,
+  accepted: copy.acceptedByMailServer,
+  failed: copy.failedRetryAvailable,
+  uncertain: copy.unconfirmed,
 };
 
 export default function RejectedPanel({jobs, rows, onChanged}: {
@@ -26,40 +31,37 @@ export default function RejectedPanel({jobs, rows, onChanged}: {
     setBusy(row.id);
     setNotice("");
     try {
-      const response = await fetch(`/api/v1/reviews/${row.id}/rejection`, {
-        method: "PUT", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({rejected: false}),
-      });
+      const response = await setRejected(row.id, false);
       if (!response.ok) throw new Error();
       setActive(undefined);
       await onChanged();
-      setNotice("Candidate reopened.");
+      setNotice(copy.candidateReopened);
     } catch {
-      setNotice("Could not reopen the candidate. Refresh the status and try again.");
+      setNotice(copy.couldNotReopenTheCandidateRefreshThe);
     } finally { setBusy(undefined); }
   }
 
   return <section>
-    <h1>Rejected candidates</h1>
-    <p>Review recruiter decisions and send a separate email when you’re ready.</p>
+    <h1>{copy.rejectedCandidates}</h1>
+    <p>{copy.reviewRecruiterDecisionsAndSendASeparate}</p>
     <p role="status">{notice}</p>
-    {!rows ? <p>Decisions are unavailable. <button onClick={onChanged}>Reload decisions</button></p>
-      : !decisions.length ? <p>No rejection decisions for this view.</p>
+    {!rows ? <p>{copy.decisionsAreUnavailable} <Button onClick={onChanged}>{copy.reloadDecisions}</Button></p>
+      : !decisions.length ? <p>{copy.noRejectionDecisionsForThisView}</p>
       : <ul className="workflow-list rejection-list">{decisions.map(row => {
-        const title = jobs.find(job => job.id === row.job_id)?.title ?? "Role";
+        const title = jobs.find(job => job.id === row.job_id)?.title ?? copy.role;
         return <li key={row.id}>
-          <div><strong>{row.candidate_name || `Resume #${row.id}`}</strong><p>{title}</p></div>
-          <div><strong>{row.rejected ? "Rejected" : "Reopened"}</strong>
-            <p>{row.decided_by ?? "Recruiter"} · {row.decided_at && new Date(row.decided_at).toLocaleString()}</p></div>
-          <div><strong>{emailStatus[row.rejection_email_status ?? ""] ?? "Not sent"}</strong>
+          <div><strong>{row.candidate_name || resumeLabel(row.id)}</strong><p>{title}</p></div>
+          <div><strong>{row.rejected ? copy.rejected : copy.reopened}</strong>
+            <p>{row.decided_by ?? copy.recruiter} · {row.decided_at && new Date(row.decided_at).toLocaleString()}</p></div>
+          <div><strong>{emailStatus[row.rejection_email_status ?? ""] ?? copy.notSent}</strong>
             {row.rejection_email_updated_at && <p>{new Date(row.rejection_email_updated_at).toLocaleString()}</p>}</div>
           {row.rejected && <div className="screen-actions">
-            <button disabled={busy !== undefined} onClick={async () => {
+            <Button disabled={busy !== undefined} onClick={async () => {
               if (active === row.id) { setActive(undefined); await onChanged(); }
               else setActive(row.id);
-            }}>{active === row.id ? "Close email preview" : "Preview rejection email"}</button>
-            <button disabled={busy !== undefined || active === row.id || row.rejection_email_status === "sending"}
-              onClick={() => void reopen(row)}>{busy === row.id ? "Reopening…" : "Reopen"}</button>
+            }}>{active === row.id ? copy.closeEmailPreview : copy.previewRejectionEmail}</Button>
+            <Button disabled={busy !== undefined || active === row.id || row.rejection_email_status === "sending"}
+              onClick={() => void reopen(row)}>{busy === row.id ? copy.reopening : copy.reopen}</Button>
           </div>}
           {active === row.id && selected.length > 0 && <div className="rejection-composer">
             <Invitation key={row.id} title={title} rows={selected} rejection/>

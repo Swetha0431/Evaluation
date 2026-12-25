@@ -1,12 +1,14 @@
 "use client";
+import { text as copy } from "../../constants/text/job-screening-fields";
+import { FormField } from "../../components/ui/form-field";
 
 import {useState, type FormEvent} from "react";
 
 const fields = [
-  {name: "technical_skills", label: "Technical skills", placeholder: "Node.js | NodeJS\nTypeScript", max: 2000},
-  {name: "work_skills", label: "Work responsibilities", placeholder: "API design\nProduction support", max: 2000},
-  {name: "related_roles", label: "Related role titles", placeholder: "Backend Engineer\nSoftware Developer", max: 500},
-  {name: "preferred_qualifications", label: "Preferred skills and qualifications", placeholder: "PostgreSQL\nAWS certification", max: 2000},
+  {name: "technical_skills", label: copy.technicalSkills, placeholder: copy.nodeJsNodejsTypescript, max: 2000},
+  {name: "work_skills", label: copy.workResponsibilities, placeholder: copy.apiDesignProductionSupport, max: 2000},
+  {name: "related_roles", label: copy.relatedRoleTitles, placeholder: copy.backendEngineerSoftwareDeveloper, max: 500},
+  {name: "preferred_qualifications", label: copy.preferredSkillsAndQualifications, placeholder: copy.postgresqlAwsCertification, max: 2000},
 ] as const;
 
 export default function JobScreeningFields() {
@@ -25,23 +27,23 @@ export default function JobScreeningFields() {
   const max = values.experience_max;
   const invalidRange = Boolean(min && max && Number(min) > Number(max));
   return <fieldset className="job-screening-fields" onChange={update}>
-    <legend>Screening criteria</legend>
-    <p>Enter one criterion per line. Use <code>|</code> for equivalent terms. Any listed related title can support one preferred criterion.</p>
+    <legend>{copy.screeningCriteria}</legend>
+    <p>{copy.enterOneCriterionPerLineUse} <code>|</code> {copy.forEquivalentTermsAnyListedRelatedTitle}</p>
     <div className="job-screening-grid">
-      {fields.map(field => <label key={field.name}>{field.label}
+      {fields.map(field => <FormField key={field.name}>{field.label}
         <textarea name={field.name} rows={3} maxLength={field.max} placeholder={field.placeholder}/>
-      </label>)}
-      <label>Minimum years of experience<input name="experience_min" type="number" min={0} max={60} step={1}/></label>
-      <label>Target maximum years<input name="experience_max" aria-describedby="experience-range" type="number" min={min || 0} max={60} step={1}/></label>
+      </FormField>)}
+      <FormField>{copy.minimumYearsOfExperience}<input name="experience_min" type="number" min={0} max={60} step={1}/></FormField>
+      <FormField>{copy.targetMaximumYears}<input name="experience_max" aria-describedby="experience-range" type="number" min={min || 0} max={60} step={1}/></FormField>
     </div>
-    <p id="experience-range">{invalidRange ? "The target maximum must be at least the minimum." : "The maximum is guidance for the reviewer. The minimum uses experience duration explicitly stated in the resume."}</p>
+    <p id="experience-range">{invalidRange ? copy.theTargetMaximumMustBeAtLeast : copy.theMaximumIsGuidanceForTheReviewer}</p>
     <details className="job-screening-preview">
-      <summary>Preview scoring criteria</summary>
-      {required.length > 0 && <p><strong>Required</strong> {required.join(" · ")}</p>}
-      {Number(min) > 0 && <p><strong>Minimum experience</strong> {min} years</p>}
-      {preferred.length > 0 && <p><strong>Preferred</strong> {preferred.join(" · ")}</p>}
-      {max && <p><strong>Target maximum</strong> {max} years for reviewer context</p>}
-      {!required.length && !preferred.length && !Number(min) && <p>Rolewise will look for labeled requirements in the job description when you leave the scoring fields empty.</p>}
+      <summary>{copy.previewScoringCriteria}</summary>
+      {required.length > 0 && <p><strong>{copy.required}</strong> {required.join(" · ")}</p>}
+      {Number(min) > 0 && <p><strong>{copy.minimumExperience}</strong> {min} {copy.years}</p>}
+      {preferred.length > 0 && <p><strong>{copy.preferred}</strong> {preferred.join(" · ")}</p>}
+      {max && <p><strong>{copy.targetMaximum}</strong> {max} {copy.yearsForReviewerContext}</p>}
+      {!required.length && !preferred.length && !Number(min) && <p>{copy.rolewiseWillLookForLabeledRequirementsIn}</p>}
     </details>
   </fieldset>;
 }

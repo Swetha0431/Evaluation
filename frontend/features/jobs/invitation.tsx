@@ -1,4 +1,11 @@
 "use client";
+import { resumeLabel } from "../../constants/text/common";
+import { text as copy } from "../../constants/text/invitation";
+import { Spinner } from "../../components/ui/indicators";
+import { Button } from "../../components/ui/actions";
+import { FormField } from "../../components/ui/form-field";
+
+import { getEmailPreview, sendEmail } from "../../api/reviews";
 
 import { useEffect, useState } from "react";
 import type { Review } from "./review-panel";
@@ -16,20 +23,18 @@ type Preview = {
 type Recipient = {row: Review; preview?: Preview; result?: string};
 
 const statusLabels: Record<string, string> = {
-  captured: "Captured locally",
-  accepted: "Accepted by mail server",
-  failed: "Send failed · available to retry",
-  sending: "Sending recorded · check with your mail administrator",
-  uncertain: "Send unconfirmed · check with your mail administrator",
-  unavailable: "Preview unavailable",
+  captured: copy.capturedLocally,
+  accepted: copy.acceptedByMailServer,
+  failed: copy.sendFailedAvailableToRetry,
+  sending: copy.sendingRecordedCheckWithYourMailAdministrator,
+  uncertain: copy.sendUnconfirmedCheckWithYourMailAdministrator,
+  unavailable: copy.previewUnavailable,
 };
-
-const path = (id: number, rejection: boolean) => `/api/v1/reviews/${id}/${rejection ? "rejection-email" : "invitation"}`;
 
 export default function Invitation({title, rows, rejection = false}: {title: string; rows: Review[]; rejection?: boolean}) {
   const [recipients, setRecipients] = useState<Recipient[]>([]);
-  const [subject, setSubject] = useState(`Interview invitation · ${title}`);
-  const [body, setBody] = useState(`We would like to invite you to interview for ${title}.\n\nPlease reply with your availability.`);
+  const [subject, setSubject] = useState(copy.invitationSubject(title));
+  const [body, setBody] = useState(copy.invitationBody(title));
   const [selected, setSelected] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -42,7 +47,7 @@ export default function Invitation({title, rows, rejection = false}: {title: str
       for (const row of rows) {
         if (controller.signal.aborted) return;
         try {
-          const response = await fetch(path(row.id, rejection), {cache: "no-store", signal: controller.signal});
+          const response = await getEmailPreview(row.id, rejection, controller.signal);
           if (!response.ok) throw new Error();
           results.push({row, preview: await response.json()});
         } catch {
@@ -73,19 +78,15 @@ export default function Invitation({title, rows, rejection = false}: {title: str
     const targets = recipients.filter(item => selected.includes(item.row.id) && eligible(item));
     let accepted = 0;
     let captured = 0;
-    setMessage(`Sending ${targets.length} emails…`);
+    setMessage(copy.sendingCount(targets.length));
     try {
       for (const item of targets) {
         let result = "uncertain";
         try {
-          const response = await fetch(path(item.row.id, rejection), {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({recipient: item.preview?.recipient, subject, body}),
-          });
+          const response = await sendEmail(item.row.id, rejection, {recipient: item.preview?.recipient, subject, body});
           if (response.ok) result = (await response.json()).status;
           else {
-            const latest = await fetch(path(item.row.id, rejection), {cache: "no-store"});
+            const latest = await getEmailPreview(item.row.id, rejection);
             if (latest.ok) result = (await latest.json()).status ?? "failed";
           }
         } catch {
@@ -96,8 +97,8 @@ export default function Invitation({title, rows, rejection = false}: {title: str
         setRecipients(previous => previous.map(row => row.row.id === item.row.id ? {...row, result} : row));
       }
       setMessage(targets.every(item => item.preview?.test_outbox)
-        ? `${captured} of ${targets.length} test emails captured locally.`
-        : `${accepted} of ${targets.length} emails accepted by the mail server. See the result for each recipient below.`);
+        ? copy.capturedCount(captured, targets.length)
+        : copy.acceptedCount(accepted, targets.length));
       setSelected([]);
     } finally {
       setSending(false);
@@ -105,26 +106,26 @@ export default function Invitation({title, rows, rejection = false}: {title: str
   }
 
   return <form className="invitation-composer" onSubmit={event => {event.preventDefault(); void send();}}>
-    <label>Subject<input required maxLength={180} value={subject} disabled={sending || loading} onChange={event => setSubject(event.target.value)}/></label>
-    <label>Message<textarea required maxLength={10000} rows={7} value={body} disabled={sending || loading} onChange={event => setBody(event.target.value)}/></label>
+    <FormField>{copy.subject}<input required maxLength={180} value={subject} disabled={sending || loading} onChange={event => setSubject(event.target.value)}/></FormField>
+    <FormField>{copy.message}<textarea required maxLength={10000} rows={7} value={body} disabled={sending || loading} onChange={event => setBody(event.target.value)}/></FormField>
     <fieldset>
-      <legend>Confirm recipients</legend>
-      {recipients.some(item => item.preview?.test_outbox) && <p>Test mode · Messages are saved to the local outbox.</p>}
-      {loading && <p role="status"><span className="screening-spinner"/> Checking resume contact details…</p>}
-      {recipients.some(item => item.preview && !item.preview.enabled) && <p>Email delivery requires a configured sender.</p>}
+      <legend>{copy.confirmRecipients}</legend>
+      {recipients.some(item => item.preview?.test_outbox) && <p>{copy.testModeMessagesAreSavedToThe}</p>}
+      {loading && <p role="status"><Spinner/> {copy.checkingResumeContactDetails}</p>}
+      {recipients.some(item => item.preview && !item.preview.enabled) && <p>{copy.emailDeliveryRequiresAConfiguredSender}</p>}
       {recipients.map(item => {
         const status = item.result ?? item.preview?.status;
-        return <label className="invitation-recipient" key={item.row.id}>
+        return <FormField className="invitation-recipient" key={item.row.id}>
           <input type="checkbox" checked={selected.includes(item.row.id)} disabled={sending || !eligible(item)}
             onChange={event => setSelected(previous => event.target.checked ? [...previous, item.row.id] : previous.filter(id => id !== item.row.id))}/>
-          <span><strong>{item.row.candidate_name || `Resume #${item.row.id}`}</strong><small>{item.preview?.recipient ?? (item.preview?.phone ? `Phone ${item.preview.phone} · verify before calling` : item.preview?.multiple_phones ? "Multiple phone numbers found · verify in the resume" : "No usable email or phone found")}</small></span>
-          <span>{status ? statusLabels[status] ?? status : item.preview?.recipient ? "Ready to verify" : "Manual follow-up"}</span>
-        </label>;
+          <span><strong>{item.row.candidate_name || resumeLabel(item.row.id)}</strong><small>{item.preview?.recipient ?? (item.preview?.phone ? copy.phoneFallback(item.preview.phone) : item.preview?.multiple_phones ? copy.multiplePhoneNumbersFoundVerifyInThe : copy.noUsableEmailOrPhoneFound)}</small></span>
+          <span>{status ? statusLabels[status] ?? status : item.preview?.recipient ? copy.readyToVerify : copy.manualFollowUp}</span>
+        </FormField>;
       })}
     </fieldset>
-    <button className="rw-primary" disabled={loading || sending || !selected.length || !subject.trim() || !body.trim()}>
-      {sending ? <><span className="screening-spinner"/> Sending…</> : `Confirm and send (${selected.length})`}
-    </button>
+    <Button variant="primary" disabled={loading || sending || !selected.length || !subject.trim() || !body.trim()}>
+      {sending ? <><Spinner/> {copy.sending}</> : copy.confirmSend(selected.length)}
+    </Button>
     <p role="status">{message}</p>
   </form>;
 }

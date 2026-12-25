@@ -177,3 +177,10 @@ a.rw-brand { display: inline-flex; align-items: center; gap: 9px; min-height:var
 
 .workspace-unavailable { padding: var(--rw-panel-padding); color: var(--rw-ink); }
 .workspace-unavailable a { color: var(--rw-green); }
+
+.rw-card {
+  padding: var(--rw-panel-padding);
+  border: 1px solid var(--rw-line);
+  border-radius: var(--rw-card-radius);
+  background: var(--rw-surface);
+}

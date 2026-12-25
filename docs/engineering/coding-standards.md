@@ -31,3 +31,10 @@ Keep model output separate from verified facts. Record evidence and input, promp
 Emit structured events with UTC timestamp, severity, stable event name, correlation ID, outcome and relevant duration. Restrict sensitive audit events separately and record actor, action and affected revision using opaque IDs. Exclude credentials, contact details, documents and prompts. Avoid record IDs as metric labels.
 
 Measure latency percentiles, failures, queue age, retries and usage where relevant. Define alert thresholds, ownership and an action for each critical alert. Compare before and after on the same dataset and workload. Inspect slow queries and payload size before adding indexes or caches. Verify that optimizations preserve permissions, freshness and correctness.
+
+### Frontend file organization
+
+- Use `frontend/components/ui/` for shared buttons, action links, labeled fields, cards, and indicators. Pass native control attributes through so forms, keyboard navigation, and accessible names work across screens.
+- Define backend paths in `frontend/api/endpoints.ts` and put request methods, headers, payload encoding, and transport options in the corresponding domain API module. Server-rendered routes use `frontend/api/server.ts` for authenticated reads. Components own pending states, feedback, and navigation.
+- Keep frontend display copy and message formatters in `frontend/constants/text/`, grouped by screen or feature. Keep machine values such as API statuses and HTML attributes alongside the code that uses them.
+- Use global design tokens and stylesheets for visual rules. Bind changing numeric values to native meter or SVG attributes.
