@@ -15,7 +15,12 @@ class RejectionEmailTests(unittest.TestCase):
             patch("backend.app.reviews.deliver_message") as deliver,
         ):
             with self.assertRaises(HTTPException) as caught:
-                send_rejection_email(1, InvitationConfirmation(recipient="candidate@example.test"), {}, db)
+                send_rejection_email(
+                    1,
+                    InvitationConfirmation(recipient="candidate@example.test"),
+                    {},
+                    db,
+                )
         self.assertEqual(caught.exception.status_code, 409)
         deliver.assert_not_called()
 
@@ -24,9 +29,13 @@ class RejectionEmailTests(unittest.TestCase):
         with (
             patch("backend.app.reviews.rejection_email_preview", return_value={}),
             patch("backend.app.reviews.confirmed_message"),
-            patch("backend.app.reviews.deliver_message", return_value="accepted") as deliver,
+            patch(
+                "backend.app.reviews.deliver_message", return_value="accepted"
+            ) as deliver,
         ):
-            result = send_rejection_email(1, InvitationConfirmation(recipient="candidate@example.test"), {}, db)
+            result = send_rejection_email(
+                1, InvitationConfirmation(recipient="candidate@example.test"), {}, db
+            )
         self.assertEqual(result["status"], "accepted")
         self.assertEqual(db.execute.call_args.args[1], ("accepted", 1))
         deliver.assert_called_once()

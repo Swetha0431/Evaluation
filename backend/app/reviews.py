@@ -21,8 +21,12 @@ from .matching import extract
 from .storage import StorageBlocked, get
 
 router = APIRouter()
-PHONE = re.compile(r"(?<![\w@.+-])(?:\+?\d{1,3}[ .-]?)?(?:\(\d{2,4}\)|\d{2,5})[ .-]?\d{3,5}[ .-]?\d{3,5}(?![\w@.+-])")
-EMAIL = re.compile(r"[a-zA-Z0-9_.+%-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,63}")
+PHONE = re.compile(
+    r"(?<![\w@.+-])(?:\+?\d{1,3}[ .-]?)?(?:\(\d{2,4}\)|\d{2,5})[ .-]?\d{3,5}[ .-]?\d{3,5}(?![\w@.+-])"
+)
+EMAIL = re.compile(
+    r"[a-zA-Z0-9_.+%-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,63}"
+)
 
 
 class ReviewUpdate(BaseModel):
@@ -57,15 +61,24 @@ def list_reviews(user=Depends(member), db=Depends(database)):
         row["requirements"] = evidence.get("evidence") or []
         row["experience"] = evidence.get("experience")
         row["legacy_score"] = legacy_score(evidence)
-        for field in ("candidate_name", "ai_summary", "explanation", "matched", "missing", "followup"):
+        for field in (
+            "candidate_name",
+            "ai_summary",
+            "explanation",
+            "matched",
+            "missing",
+            "followup",
+        ):
             row[field] = evidence.get(field)
     return {"reviews": rows, "aiReady": True, "model": "local-explainable-v1"}
 
 
 def legacy_score(evidence):
     criteria = evidence.get("evidence") or []
-    return isinstance(evidence.get("score"), (int, float)) and bool(criteria) and all(
-        "preferred" not in item for item in criteria if isinstance(item, dict)
+    return (
+        isinstance(evidence.get("score"), (int, float))
+        and bool(criteria)
+        and all("preferred" not in item for item in criteria if isinstance(item, dict))
     )
 
 
@@ -105,7 +118,9 @@ def get_review(review_id: int, user=Depends(member), db=Depends(database)):
 
 
 @router.put("/reviews/{review_id}/shortlist")
-def shortlist(review_id: int, data: ShortlistUpdate, user=Depends(member), db=Depends(database)):
+def shortlist(
+    review_id: int, data: ShortlistUpdate, user=Depends(member), db=Depends(database)
+):
     db.execute(
         """UPDATE resume_reviews r JOIN resume_uploads u ON u.id=r.upload_id
            JOIN jobs j ON j.id=u.job_id LEFT JOIN candidate_rejections d ON d.upload_id=u.id
@@ -114,19 +129,31 @@ def shortlist(review_id: int, data: ShortlistUpdate, user=Depends(member), db=De
     )
     if not db.rowcount:
         get_review(review_id, user, db)
-        db.execute("SELECT rejected FROM candidate_rejections WHERE upload_id=%s", (review_id,))
+        db.execute(
+            "SELECT rejected FROM candidate_rejections WHERE upload_id=%s", (review_id,)
+        )
         if (db.fetchone() or {}).get("rejected"):
-            raise HTTPException(409, "Reopen this candidate before changing the shortlist.")
+            raise HTTPException(
+                409, "Reopen this candidate before changing the shortlist."
+            )
     return {"shortlisted": data.shortlisted}
 
 
 @router.patch("/reviews/{review_id}")
-def update_review(review_id: int, data: ReviewUpdate, user=Depends(member), db=Depends(database)):
+def update_review(
+    review_id: int, data: ReviewUpdate, user=Depends(member), db=Depends(database)
+):
     db.execute(
         """UPDATE resume_reviews r JOIN resume_uploads u ON u.id=r.upload_id
            JOIN jobs j ON j.id=u.job_id SET r.status=%s,r.notes=COALESCE(%s,r.notes),r.reviewer_id=%s
            WHERE r.upload_id=%s AND j.org_id=%s""",
-        (data.status, data.notes.strip() if data.notes is not None else None, user["member_id"], review_id, user["org_id"]),
+        (
+            data.status,
+            data.notes.strip() if data.notes is not None else None,
+            user["member_id"],
+            review_id,
+            user["org_id"],
+        ),
     )
     if db.rowcount != 1:
         raise HTTPException(404, "Review unavailable")
@@ -135,14 +162,17 @@ def update_review(review_id: int, data: ReviewUpdate, user=Depends(member), db=D
 
 class InvitationConfirmation(BaseModel):
     recipient: str = Field(max_length=254)
-    subject: Optional[str] = Field(default=None, min_length=1, max_length=180, pattern=r"^[^\r\n]+$")
+    subject: Optional[str] = Field(
+        default=None, min_length=1, max_length=180, pattern=r"^[^\r\n]+$"
+    )
     body: Optional[str] = Field(default=None, min_length=1, max_length=10000)
 
 
 def mail_settings():
     return {
         "test_outbox": settings.LOCAL_TEST_OUTBOX,
-        "enabled": settings.LOCAL_TEST_OUTBOX or bool(os.getenv("ROLEWISE_SMTP_HOST") and os.getenv("ROLEWISE_SMTP_FROM")),
+        "enabled": settings.LOCAL_TEST_OUTBOX
+        or bool(os.getenv("ROLEWISE_SMTP_HOST") and os.getenv("ROLEWISE_SMTP_FROM")),
     }
 
 
@@ -206,8 +236,10 @@ def preview_invitation(review_id: int, user=Depends(member), db=Depends(database
 
 @router.post("/reviews/{review_id}/invitation")
 def send_invitation(
-    review_id: int, confirmation: InvitationConfirmation,
-    user=Depends(member), db=Depends(database),
+    review_id: int,
+    confirmation: InvitationConfirmation,
+    user=Depends(member),
+    db=Depends(database),
 ):
     preview = invitation_preview(review_id, user, db)
     message = confirmed_message(preview, confirmation)
@@ -222,7 +254,10 @@ def send_invitation(
             (review_id,),
         )
         if not db.rowcount:
-            raise HTTPException(409, "An invitation already exists. Refresh its status before taking further action.")
+            raise HTTPException(
+                409,
+                "An invitation already exists. Refresh its status before taking further action.",
+            )
 
     status = deliver_message(message)
     db.execute(
@@ -236,18 +271,23 @@ def confirmed_message(preview, confirmation):
     if not preview["enabled"]:
         raise HTTPException(503, "Email is unavailable. Configure an SMTP sender.")
     if not preview["recipient"] or preview["recipient"] != confirmation.recipient:
-        raise HTTPException(422, "Verify the address against the resume before sending.")
+        raise HTTPException(
+            422, "Verify the address against the resume before sending."
+        )
     subject = (confirmation.subject or preview["subject"]).strip()
     body = (confirmation.body or preview["body"]).strip()
     if not subject or not body:
         raise HTTPException(422, "Enter an email subject and message.")
     message = EmailMessage()
-    message["From"] = "recruiting@example.test" if settings.LOCAL_TEST_OUTBOX else os.environ["ROLEWISE_SMTP_FROM"]
+    message["From"] = (
+        "recruiting@example.test"
+        if settings.LOCAL_TEST_OUTBOX
+        else os.environ["ROLEWISE_SMTP_FROM"]
+    )
     message["To"] = preview["recipient"]
     message["Subject"] = subject
     message.set_content(body)
     return message
-
 
 
 def deliver_message(message):
@@ -262,7 +302,9 @@ def deliver_message(message):
             outbox.add(message)
             return "captured"
         with smtplib.SMTP_SSL(
-            os.environ["ROLEWISE_SMTP_HOST"], timeout=10, context=ssl.create_default_context()
+            os.environ["ROLEWISE_SMTP_HOST"],
+            timeout=10,
+            context=ssl.create_default_context(),
         ) as smtp:
             username = os.getenv("ROLEWISE_SMTP_USER")
             if username:
@@ -270,7 +312,11 @@ def deliver_message(message):
             status = "uncertain"
             smtp.send_message(message)
             status = "accepted"
-    except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError):
+    except (
+        smtplib.SMTPRecipientsRefused,
+        smtplib.SMTPSenderRefused,
+        smtplib.SMTPDataError,
+    ):
         status = "failed"
     except (OSError, smtplib.SMTPException, KeyError):
         pass
@@ -283,7 +329,10 @@ class RejectionDecision(BaseModel):
 
 @router.put("/reviews/{review_id}/rejection")
 def update_rejection(
-    review_id: int, data: RejectionDecision, user=Depends(member), db=Depends(database),
+    review_id: int,
+    data: RejectionDecision,
+    user=Depends(member),
+    db=Depends(database),
 ):
     get_review(review_id, user, db)
     if data.rejected:
@@ -302,9 +351,14 @@ def update_rejection(
             (user["member_id"], review_id),
         )
         if not db.rowcount:
-            db.execute("SELECT rejected FROM candidate_rejections WHERE upload_id=%s", (review_id,))
+            db.execute(
+                "SELECT rejected FROM candidate_rejections WHERE upload_id=%s",
+                (review_id,),
+            )
             if (db.fetchone() or {}).get("rejected"):
-                raise HTTPException(409, "Wait for the current email attempt to finish.")
+                raise HTTPException(
+                    409, "Wait for the current email attempt to finish."
+                )
     return {"rejected": data.rejected}
 
 
@@ -339,8 +393,10 @@ def rejection_email_preview(review_id: int, user=Depends(member), db=Depends(dat
 
 @router.post("/reviews/{review_id}/rejection-email")
 def send_rejection_email(
-    review_id: int, confirmation: InvitationConfirmation,
-    user=Depends(member), db=Depends(database),
+    review_id: int,
+    confirmation: InvitationConfirmation,
+    user=Depends(member),
+    db=Depends(database),
 ):
     preview = rejection_email_preview(review_id, user, db)
     message = confirmed_message(preview, confirmation)
@@ -350,7 +406,9 @@ def send_rejection_email(
         (review_id,),
     )
     if not db.rowcount:
-        raise HTTPException(409, "Refresh the decision and email status before sending again.")
+        raise HTTPException(
+            409, "Refresh the decision and email status before sending again."
+        )
     status = deliver_message(message)
     db.execute(
         "UPDATE candidate_rejections SET email_status=%s,email_updated_at=CURRENT_TIMESTAMP WHERE upload_id=%s",
@@ -370,11 +428,14 @@ def download_resume(review_id: int, user=Depends(member), db=Depends(database)):
     if not row:
         raise HTTPException(404, "Resume unavailable.")
     try:
-        data = get(row["object_key"], settings.model_copy(update={"STORAGE_DRIVER": "local"}))
+        data = get(
+            row["object_key"], settings.model_copy(update={"STORAGE_DRIVER": "local"})
+        )
     except (OSError, ValueError, StorageBlocked):
         raise HTTPException(404, "Resume file unavailable.") from None
     return Response(
-        data, media_type="application/pdf",
+        data,
+        media_type="application/pdf",
         headers={
             "Content-Disposition": f'attachment; filename="resume-{review_id}.pdf"',
             "Cache-Control": "private, no-store",

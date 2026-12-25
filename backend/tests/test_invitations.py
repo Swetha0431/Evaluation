@@ -16,16 +16,29 @@ class InvitationTests(unittest.TestCase):
         self.config.LOCAL_TEST_OUTBOX = False
         self.db = MagicMock(rowcount=1)
         self.confirmation = InvitationConfirmation(
-            recipient="candidate@example.test", subject="Synthetic interview", body="Please reply."
+            recipient="candidate@example.test",
+            subject="Synthetic interview",
+            body="Please reply.",
         )
-        self.start_patch(patch.dict("os.environ", {
-            "ROLEWISE_SMTP_HOST": "localhost",
-            "ROLEWISE_SMTP_FROM": "recruiter@example.test",
-            "ROLEWISE_SMTP_USER": "",
-        }))
-        self.start_patch(patch("backend.app.reviews.invitation_preview", return_value={
-            "enabled": True, "recipient": self.confirmation.recipient,
-        }))
+        self.start_patch(
+            patch.dict(
+                "os.environ",
+                {
+                    "ROLEWISE_SMTP_HOST": "localhost",
+                    "ROLEWISE_SMTP_FROM": "recruiter@example.test",
+                    "ROLEWISE_SMTP_USER": "",
+                },
+            )
+        )
+        self.start_patch(
+            patch(
+                "backend.app.reviews.invitation_preview",
+                return_value={
+                    "enabled": True,
+                    "recipient": self.confirmation.recipient,
+                },
+            )
+        )
         transport = self.start_patch(patch("backend.app.reviews.smtplib.SMTP_SSL"))
         self.smtp = transport.return_value.__enter__.return_value
 
@@ -50,7 +63,10 @@ class InvitationTests(unittest.TestCase):
 
     def test_test_outbox_captures_verified_message(self):
         self.config.LOCAL_TEST_OUTBOX = True
-        with TemporaryDirectory() as directory, patch("backend.app.reviews.HOME", Path(directory)):
+        with (
+            TemporaryDirectory() as directory,
+            patch("backend.app.reviews.HOME", Path(directory)),
+        ):
             self.assertEqual(self.send(), {"status": "captured"})
             messages = list((Path(directory) / "test-outbox" / "new").iterdir())
             self.assertEqual(len(messages), 1)

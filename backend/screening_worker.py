@@ -24,10 +24,17 @@ def process_one():
             return False
         try:
             confirmed = row["screening_requirements"]
-            evidence = analyze(get(row["object_key"]), confirmed or row["criteria"], confirmed=bool(confirmed))
+            evidence = analyze(
+                get(row["object_key"]),
+                confirmed or row["criteria"],
+                confirmed=bool(confirmed),
+            )
             model = evidence.pop("model", "local-explainable-v1")
         except Exception:
-            evidence = {"decision": "failed", "explanation": "Resume processing failed. Review the original file manually."}
+            evidence = {
+                "decision": "failed",
+                "explanation": "Resume processing failed. Review the original file manually.",
+            }
             model = "local-failed"
         cursor.execute(
             "UPDATE resume_reviews SET evidence=%s, model=%s WHERE upload_id=%s",

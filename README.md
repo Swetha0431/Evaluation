@@ -112,6 +112,7 @@ Run backend integration tests with the private MySQL instance running. Browser c
 
 ```sh
 .venv/bin/ruff check backend scripts
+.venv/bin/ruff format --check backend scripts
 .venv/bin/python -m unittest discover -s backend/tests
 (cd frontend && npm run typecheck && npm run build)
 node scripts/sample-resumes.mjs

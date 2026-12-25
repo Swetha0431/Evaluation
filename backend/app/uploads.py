@@ -129,7 +129,9 @@ async def upload(
 
 
 @router.post("/screen")
-def start_screening(job_id: int, rescreen: bool = False, user=Depends(member), db=Depends(database)):
+def start_screening(
+    job_id: int, rescreen: bool = False, user=Depends(member), db=Depends(database)
+):
     check_job(db, user["org_id"], job_id)
     if settings.STORAGE_DRIVER != "local":
         raise HTTPException(503, "The screening worker requires local storage.")

@@ -30,7 +30,8 @@ def structured_requirements(data: Job):
     lines = [
         line.strip()
         for group in (data.technical_skills, data.work_skills)
-        for line in group.splitlines() if line.strip()
+        for line in group.splitlines()
+        if line.strip()
     ]
     roles = [line.strip() for line in data.related_roles.splitlines() if line.strip()]
     if roles:
@@ -38,13 +39,19 @@ def structured_requirements(data: Job):
     for line in data.preferred_qualifications.splitlines():
         label = line.strip()
         if label:
-            lines.append(label if label.lower().startswith("preferred:") else f"Preferred: {label}")
+            lines.append(
+                label
+                if label.lower().startswith("preferred:")
+                else f"Preferred: {label}"
+            )
     if data.experience_min is not None and data.experience_min > 0:
         lines.append(f"Minimum experience: {data.experience_min} years")
     if data.experience_max is not None:
         lines.append(f"Experience target maximum: {data.experience_max} years")
     if len(lines) > 24 or any(len(line) > 180 for line in lines):
-        raise HTTPException(422, "Enter up to 24 screening criteria of 180 characters or fewer.")
+        raise HTTPException(
+            422, "Enter up to 24 screening criteria of 180 characters or fewer."
+        )
     return "\n".join(lines) or None
 
 
@@ -67,11 +74,23 @@ def create_job(data: Job, user=Depends(member), db=Depends(database)):
     db.execute(
         """INSERT INTO jobs(org_id,title,criteria,location,description,screening_requirements)
            VALUES (%s,%s,%s,%s,%s,%s)""",
-        (user["org_id"], title, criteria, data.location.strip(), data.description.strip(), screening),
+        (
+            user["org_id"],
+            title,
+            criteria,
+            data.location.strip(),
+            data.description.strip(),
+            screening,
+        ),
     )
-    return {"id": db.lastrowid, "title": title, "criteria": criteria,
-            "location": data.location.strip(), "description": data.description.strip(),
-            "screening_requirements": screening}
+    return {
+        "id": db.lastrowid,
+        "title": title,
+        "criteria": criteria,
+        "location": data.location.strip(),
+        "description": data.description.strip(),
+        "screening_requirements": screening,
+    }
 
 
 class ScreeningRequirements(BaseModel):
@@ -84,10 +103,17 @@ def save_screening_requirements(
 ):
     text = data.requirements.strip()
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    if len(lines) > 24 or any(len(line) > 180 for line in lines) or not requirements(text, confirmed=True):
-        raise HTTPException(422, "Enter up to 24 keyword lines of 180 characters or fewer.")
+    if (
+        len(lines) > 24
+        or any(len(line) > 180 for line in lines)
+        or not requirements(text, confirmed=True)
+    ):
+        raise HTTPException(
+            422, "Enter up to 24 keyword lines of 180 characters or fewer."
+        )
     db.execute(
-        "SELECT id FROM jobs WHERE id=%s AND org_id=%s", (job_id, user["org_id"]),
+        "SELECT id FROM jobs WHERE id=%s AND org_id=%s",
+        (job_id, user["org_id"]),
     )
     if not db.fetchone():
         raise HTTPException(404, "Job unavailable.")

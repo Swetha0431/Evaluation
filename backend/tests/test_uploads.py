@@ -109,8 +109,12 @@ class IntakeTests(unittest.TestCase):
                         download = client.get(resume)
                         self.assertEqual(download.status_code, 200)
                         self.assertEqual(download.content, data)
-                        self.assertIn("attachment", download.headers["content-disposition"])
-                        self.assertEqual(download.headers["cache-control"], "private, no-store")
+                        self.assertIn(
+                            "attachment", download.headers["content-disposition"]
+                        )
+                        self.assertEqual(
+                            download.headers["cache-control"], "private, no-store"
+                        )
                         read.assert_called_once()
                     shortlist = f"/api/v1/reviews/{reviews[0]['id']}/shortlist"
                     headers = {"Content-Type": "application/json"}
@@ -126,9 +130,12 @@ class IntakeTests(unittest.TestCase):
                     with patch("backend.app.reviews.get") as read:
                         self.assertEqual(client.get(resume).status_code, 404)
                         read.assert_not_called()
-                    self.assertEqual(client.put(
-                        shortlist, json={"shortlisted": True}, headers=headers
-                    ).status_code, 404)
+                    self.assertEqual(
+                        client.put(
+                            shortlist, json={"shortlisted": True}, headers=headers
+                        ).status_code,
+                        404,
+                    )
             finally:
                 cur.execute(
                     "DELETE r FROM resume_uploads r JOIN jobs j ON j.id=r.job_id WHERE j.org_id=%s",

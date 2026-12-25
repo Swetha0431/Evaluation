@@ -8,7 +8,8 @@ router = APIRouter()
 
 @router.get("/dashboard/summary")
 def summary(user=Depends(member), db=Depends(database)):
-    db.execute("""SELECT
+    db.execute(
+        """SELECT
         (SELECT COUNT(*) FROM jobs WHERE org_id=%s) AS jobs,
         (SELECT COUNT(*) FROM resume_uploads u JOIN jobs j ON j.id=u.job_id WHERE j.org_id=%s) AS candidates,
         (SELECT COUNT(*) FROM resume_reviews r JOIN resume_uploads u ON u.id=r.upload_id JOIN jobs j ON j.id=u.job_id WHERE j.org_id=%s AND r.status='ready' AND JSON_UNQUOTE(JSON_EXTRACT(r.evidence,'$.decision')) IN ('matched','not_matched')) AS ready,
@@ -56,7 +57,12 @@ def summary(user=Depends(member), db=Depends(database)):
         (user["org_id"],),
     )
     return {
-        "activeJobs": row["jobs"], "candidates": row["candidates"],
-        "readyForReview": row["ready"], "matched": row["matched"],
-        "screening": row["screening"], "activity": activity, "recentJobs": db.fetchall(), "outcomes": outcomes,
+        "activeJobs": row["jobs"],
+        "candidates": row["candidates"],
+        "readyForReview": row["ready"],
+        "matched": row["matched"],
+        "screening": row["screening"],
+        "activity": activity,
+        "recentJobs": db.fetchall(),
+        "outcomes": outcomes,
     }
