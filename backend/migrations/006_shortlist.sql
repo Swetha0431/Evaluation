@@ -1,0 +1,1 @@
+ALTER TABLE resume_reviews ADD COLUMN shortlisted BOOLEAN NOT NULL DEFAULT FALSE;

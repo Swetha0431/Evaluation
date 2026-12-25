@@ -1,0 +1,3 @@
+ALTER TABLE jobs
+    ADD COLUMN location VARCHAR(200) NOT NULL DEFAULT '',
+    ADD COLUMN description TEXT NULL;

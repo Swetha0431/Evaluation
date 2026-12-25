@@ -1,0 +1,48 @@
+name: Rolewise checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      APP_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install and check
+        run: |
+          python -m pip install -r backend/requirements-dev.txt
+          python -m pip check
+          ruff check backend scripts
+          ruff format --check backend scripts
+          npm ci --prefix frontend
+          npm run typecheck --prefix frontend
+      - name: Isolated synthetic MySQL fixture
+        run: |
+          mkdir -m 700 .local
+          mysqld --no-defaults --initialize-insecure --datadir="$PWD/.local/mysql" --secure-file-priv=NULL
+          mysqld --no-defaults --datadir="$PWD/.local/mysql" --socket="$PWD/.local/mysql.sock" --skip-networking --mysqlx=OFF --secure-file-priv=NULL --log-error="$PWD/.local/mysql.log" &
+          for i in {1..30}; do
+            mysqladmin --no-defaults -uroot -S "$PWD/.local/mysql.sock" ping && break
+            sleep 1
+          done
+          python backend/bootstrap.py
+          python -m backend.migrate
+          python -m backend.migrate
+          python -m unittest discover -s backend/tests
+      - name: Build and test browser journeys
+        run: |
+          python -m scripts.services start
+          python -m scripts.services status
+          (cd frontend && node smoke.mjs)
+      - name: Stop managed processes
+        if: always()
+        run: python -m scripts.services stop
